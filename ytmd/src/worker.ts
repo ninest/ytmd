@@ -1,7 +1,7 @@
 /** Entry point on Cloudflare Workers: the same routes as `./serve.ts`, behind the edge cache. */
 import { Layer, Option } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
-import { Routes, wantsPlainText } from "./routes.ts"
+import { contentTypeFor, Routes } from "./routes.ts"
 import { videoIdFromUrl } from "./youtube/domain.ts"
 
 // The parts of the Workers runtime used here; its full types clash with Bun's.
@@ -17,14 +17,13 @@ interface ExecutionContext {
 
 const { handler } = HttpRouter.toWebHandler(Routes.pipe(Layer.provide(HttpServer.layerServices)))
 
-/** One entry per video and content type, however the URL was written: this cache ignores `vary`. */
+/** One entry per video, however the URL was written and whatever content type is wanted. */
 const cacheKey = (request: Request): string | undefined => {
   const url = new URL(request.url)
   if (request.method !== "GET") return undefined
   return Option.match(videoIdFromUrl(url), {
     onNone: () => undefined,
-    onSome: (id) =>
-      `${url.origin}/watch?v=${id}&plain=${wantsPlainText(request.headers.get("accept"))}`,
+    onSome: (id) => `${url.origin}/watch?v=${id}`,
   })
 }
 
@@ -33,11 +32,16 @@ export default {
     const key = cacheKey(request)
     if (key === undefined) return handler(request)
     const cached = await caches.default.match(key)
-    if (cached !== undefined) return cached
+    if (cached !== undefined) {
+      const headers = new Headers(cached.headers)
+      headers.set("content-type", contentTypeFor(request.headers.get("accept")))
+      return new Response(cached.body, { status: cached.status, headers })
+    }
     const response = await handler(request)
     // `put` obeys `cache-control`, so `no-store` responses are not kept.
-    if (response.status === 200)
+    if (response.status === 200) {
       context.waitUntil(caches.default.put(key, response.clone() as Response))
+    }
     return response
   },
 }

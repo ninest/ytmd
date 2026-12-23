@@ -16,8 +16,8 @@ Get a YouTube video as Markdown: in its URL, replace \`www.youtube.com\` with \`
 `
 
 /** Browsers may download `text/markdown` instead of showing it, so they get plain text. */
-export const wantsPlainText = (accept: string | undefined | null): boolean =>
-  accept?.includes("text/html") ?? false
+export const contentTypeFor = (accept: string | null | undefined): string =>
+  `${accept?.includes("text/html") ? "text/plain" : "text/markdown"}; charset=utf-8`
 
 const VideoRoutes = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
@@ -30,7 +30,7 @@ const VideoRoutes = HttpRouter.use(
         const markdown = (body: string, status: number, cacheControl: string) =>
           HttpServerResponse.text(body, {
             status,
-            contentType: `${wantsPlainText(request.headers.accept) ? "text/plain" : "text/markdown"}; charset=utf-8`,
+            contentType: contentTypeFor(request.headers.accept),
             headers: { "cache-control": cacheControl, vary: "accept" },
           })
 
