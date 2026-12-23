@@ -14,8 +14,7 @@ const botCheck = {
 
 interface Replies {
   readonly next?: unknown
-  /** One per attempt; the last repeats. */
-  readonly player?: ReadonlyArray<unknown>
+  readonly player?: unknown
   readonly status?: number
 }
 
@@ -26,7 +25,6 @@ const request = Effect.fnUntraced(function* (
   headers: Record<string, string> = {},
 ) {
   const requests: Array<string> = []
-  const players = [...(replies.player ?? [player])]
   const http = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((clientRequest, url) =>
@@ -35,9 +33,7 @@ const request = Effect.fnUntraced(function* (
         const body = url.pathname.endsWith("/next")
           ? (replies.next ?? next)
           : url.pathname.endsWith("/player")
-            ? players.length > 1
-              ? players.shift()
-              : players[0]
+            ? (replies.player ?? player)
             : timedText
         return HttpClientResponse.fromWeb(
           clientRequest,
@@ -115,31 +111,21 @@ The official video for`),
     }),
   )
 
-  it.live("retries YouTube's bot check", () =>
+  it.effect("still returns the metadata, uncached, when YouTube withholds the transcript", () =>
     Effect.gen(function* () {
-      const { body } = yield* request("/watch?v=dQw4w9WgXcQ", { player: [botCheck, player] })
-      assert.include(body, "We're no strangers to love")
+      const { body, response } = yield* request("/watch?v=dQw4w9WgXcQ", { player: botCheck })
+      assert.strictEqual(response.status, 200)
+      assert.strictEqual(response.headers.get("cache-control"), "no-store")
+      assert.include(body, 'transcript: "unavailable"')
+      assert.include(body, "likes: 19598651")
+      assert.include(body, "The official video for")
     }),
-  )
-
-  it.live(
-    "still returns the metadata, uncached, when the bot check persists",
-    () =>
-      Effect.gen(function* () {
-        const { body, response } = yield* request("/watch?v=dQw4w9WgXcQ", { player: [botCheck] })
-        assert.strictEqual(response.status, 200)
-        assert.strictEqual(response.headers.get("cache-control"), "no-store")
-        assert.include(body, 'transcript: "unavailable"')
-        assert.include(body, "likes: 19598651")
-        assert.include(body, "The official video for")
-      }),
-    15_000,
   )
 
   it.effect("says so when a video has no captions", () =>
     Effect.gen(function* () {
       const { body } = yield* request("/watch?v=dQw4w9WgXcQ", {
-        player: [{ ...player, captions: undefined }],
+        player: { ...player, captions: undefined },
       })
       assert.include(body, 'transcript: "none"')
       assert.include(body, "_This video has no captions._")

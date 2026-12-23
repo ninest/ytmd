@@ -14,13 +14,15 @@ const clients = {
   android: { clientName: "ANDROID", clientVersion: "20.10.38", hl: "en", gl: "US" },
 }
 
-/** YouTube asked us to prove we're not a bot, as it does to some requests from shared IPs. */
-class BotCheck extends Schema.TaggedError<BotCheck>()("BotCheck", {}) {}
-
-const retrySchedule = Schedule.exponential("250 millis").pipe(
-  Schedule.jittered,
-  Schedule.upTo({ times: 4 }),
-)
+/**
+ * YouTube wouldn't let us play the video. Usually it asked for proof that we're not a bot, which
+ * depends on the IP the request left from. A Worker keeps one IP per invocation, so retrying here
+ * never helps, but a new request to us may.
+ */
+class PlaybackRefused extends Schema.TaggedError<PlaybackRefused>()("PlaybackRefused", {
+  status: Schema.String,
+  reason: Schema.UndefinedOr(Schema.String),
+}) {}
 
 export class YouTube extends Context.Service<
   YouTube,
@@ -54,18 +56,14 @@ export class YouTube extends Context.Service<
         return metadata
       })
 
-      const getPlayer = Effect.fn("YouTube.getPlayer")(
-        function* (id: VideoId) {
-          const player = yield* innertube("player", clients.android, id).pipe(
-            Effect.flatMap(HttpClientResponse.schemaBodyJson(PlayerResponse)),
-          )
-          const { reason, status } = player.playabilityStatus
-          // Private and age-restricted videos also say LOGIN_REQUIRED, but retrying won't help them.
-          if (status === "LOGIN_REQUIRED" && reason?.includes("bot")) return yield* new BotCheck()
-          return player
-        },
-        Effect.retry({ schedule: retrySchedule, while: (error) => error._tag === "BotCheck" }),
-      )
+      const getPlayer = Effect.fn("YouTube.getPlayer")(function* (id: VideoId) {
+        const player = yield* innertube("player", clients.android, id).pipe(
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(PlayerResponse)),
+        )
+        const { reason, status } = player.playabilityStatus
+        if (status === "LOGIN_REQUIRED") return yield* new PlaybackRefused({ status, reason })
+        return player
+      })
 
       const getTranscript = Effect.fn("YouTube.getTranscript")(function* (player: PlayerResponse) {
         const track = chooseTrack(
@@ -88,7 +86,7 @@ export class YouTube extends Context.Service<
       const getPlayback = Effect.fn("YouTube.getPlayback")(function* (id: VideoId) {
         const blocked: Transcript = { _tag: "Blocked" }
         const player = yield* getPlayer(id).pipe(
-          Effect.timeout("15 seconds"),
+          Effect.timeout("10 seconds"),
           Effect.tapError((error) => Effect.logWarning("Player request failed", error)),
           Effect.orElseSucceed(() => undefined),
         )
