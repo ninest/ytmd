@@ -24,6 +24,26 @@ const checks: ReadonlyArray<{ readonly name: string; readonly run: () => Promise
       assert(JSON.parse(body).status === "ok", `unexpected body: ${body}`)
     },
   },
+  {
+    name: "GET / explains how to use the service",
+    run: async () => {
+      const response = await fetch(baseUrl)
+      const body = await response.text()
+      assert(response.status === 200, `expected 200, got ${response.status}: ${body}`)
+      assert(body.startsWith("# YTMD"), `unexpected body: ${body}`)
+    },
+  },
+  {
+    // Fetches from YouTube, which may withhold the transcript from CI's IPs, so that isn't checked.
+    name: "GET /watch?v=… returns a video as Markdown",
+    run: async () => {
+      const response = await fetch(`${baseUrl}/watch?v=jNQXAC9IVRw`)
+      const body = await response.text()
+      assert(response.status === 200, `expected 200, got ${response.status}: ${body}`)
+      assert(body.startsWith('---\ntitle: "Me at the zoo"\n'), `unexpected body: ${body}`)
+      assert(body.includes("\n## Transcript\n"), `no transcript section: ${body}`)
+    },
+  },
 ]
 
 const deadline = Date.now() + timeoutMs
