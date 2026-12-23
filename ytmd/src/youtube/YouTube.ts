@@ -87,13 +87,15 @@ export class YouTube extends Context.Service<
         const blocked: Transcript = { _tag: "Blocked" }
         const player = yield* getPlayer(id).pipe(
           Effect.timeout("10 seconds"),
-          Effect.tapError((error) => Effect.logWarning("Player request failed", error)),
+          Effect.tapError((error) => Effect.logWarning(`Player request failed: ${error.message}`)),
           Effect.orElseSucceed(() => undefined),
         )
         if (player === undefined) return { details: undefined, transcript: blocked }
         const transcript = yield* getTranscript(player).pipe(
           Effect.timeout("10 seconds"),
-          Effect.tapError((error) => Effect.logWarning("Transcript request failed", error)),
+          Effect.tapError((error) =>
+            Effect.logWarning(`Transcript request failed: ${error.message}`),
+          ),
           Effect.orElseSucceed(() => blocked),
         )
         return { details: player.videoDetails, transcript }

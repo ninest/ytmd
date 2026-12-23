@@ -58,7 +58,7 @@ const VideoRoutes = HttpRouter.use(
                 markdown("This video is private or doesn't exist.\n", 404, "no-store"),
               ),
             YouTubeError: (error) =>
-              Effect.logError("YouTube request failed", error).pipe(
+              Effect.logError(`YouTube request failed: ${error.cause}`).pipe(
                 Effect.as(
                   markdown("YouTube didn't respond properly. Try again.\n", 502, "no-store"),
                 ),
