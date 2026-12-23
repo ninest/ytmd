@@ -1,0 +1,29 @@
+{
+  "name": "ytmd",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A simple service to get a YouTube video as Markdown",
+  "type": "module",
+  "packageManager": "bun@1.3.11",
+  "scripts": {
+    "dev": "bun --watch src/serve.ts",
+    "build": "bun build src/serve.ts --target=bun --outdir=dist",
+    "start": "bun dist/serve.js",
+    "test": "bun --bun vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write ."
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.1.6",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@effect/vitest": "4.1.6",
+    "@types/bun": "1.3.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

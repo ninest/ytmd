@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+defaults:
+  run:
+    working-directory: ytmd
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test
+
+  # Build the production image and smoke-test a running container.
+  # Each feature adds a check to ytmd/scripts/smoke-test.ts.
+  image-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: docker build -t ytmd:ci .
+      # A non-default PORT proves the container honours it.
+      - run: docker run -d --name ytmd -e PORT=2671 -p 2671:2671 ytmd:ci
+      - run: bun scripts/smoke-test.ts http://localhost:2671
+      - name: Container logs
+        if: always()
+        run: docker logs ytmd

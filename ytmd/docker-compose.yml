@@ -1,0 +1,7 @@
+services:
+  ytmd:
+    build: .
+    image: ytmd
+    ports:
+      - "${YTMD_PORT:-2600}:2600"
+    restart: unless-stopped
