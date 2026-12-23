@@ -20,8 +20,7 @@ const clients = {
  * never helps, but a new request to us may.
  */
 class PlaybackRefused extends Schema.TaggedError<PlaybackRefused>()("PlaybackRefused", {
-  status: Schema.String,
-  reason: Schema.UndefinedOr(Schema.String),
+  message: Schema.String,
 }) {}
 
 export class YouTube extends Context.Service<
@@ -61,7 +60,8 @@ export class YouTube extends Context.Service<
           Effect.flatMap(HttpClientResponse.schemaBodyJson(PlayerResponse)),
         )
         const { reason, status } = player.playabilityStatus
-        if (status === "LOGIN_REQUIRED") return yield* new PlaybackRefused({ status, reason })
+        if (status === "LOGIN_REQUIRED")
+          return yield* new PlaybackRefused({ message: reason ?? status })
         return player
       })
 
