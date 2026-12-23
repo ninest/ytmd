@@ -21,6 +21,12 @@ A simple service to get a YouTube video as Markdown.
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint and test on every push and pull request, and builds the image and runs the smoke test against it.
 
+### Deploy (run in `ytmd/`)
+- Production is the Cloudflare Worker `ytmd` at https://ytmd.misc.page, per `cloudflare.config.ts`. Bun installs, tests and serves locally; the Worker shares every route with the Bun server (`src/routes.ts`), so code reached from there must not use `Bun.*` or `bun:` imports.
+- Deploy: `PATH=~/.local/node24/bin:$PATH bun run deploy`. `cf` can't run on Bun, and needs a newer Node than this machine's default.
+- Verify: `bun scripts/smoke-test.ts https://ytmd.misc.page`. For about a minute after a deploy some requests may fail with Cloudflare error 1104.
+- YouTube refuses the transcript to 40–50% of Worker invocations ("confirm you're not a bot"), in every region. It depends on the invocation's outbound IP, so retrying within a request never helps. Pages that lack it say `transcript: "unavailable"` and aren't cached; the rest are cached for a day.
+
 ### Bun runtime gotcha
 Run vitest through Bun's runtime (`bun --bun vitest`), as the package script does. A bare `vitest` runs under Node, where `Bun.*` and `bun:` imports don't exist.
 
